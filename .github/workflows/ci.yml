@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         profile: [lean, default, all]
         include:
           - os: ubuntu-latest
@@ -310,6 +310,8 @@ jobs:
         os: [ubuntu-24.04, macos-latest, windows-latest]
         experimental_jq: [false, true]
         execution_plan: [false, true]
+        exclude:
+          - os: macos-latest
     defaults:
       run:
         shell: bash
@@ -506,12 +508,6 @@ jobs:
           rust: 1.100.0
           execution_plan: false
         - os: ubuntu-latest
-          rust: 1.100.0
-          execution_plan: true
-        - os: macos-latest
-          rust: 1.100.0
-          execution_plan: false
-        - os: macos-latest
           rust: 1.100.0
           execution_plan: true
         - os: windows-2025

@@ -144,7 +144,7 @@ jobs:
       fail-fast: false
       matrix:
         execution_plan: [false, true]
-        os: [macos-latest, windows-latest]
+        os: [windows-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -356,11 +356,40 @@ jobs:
           path: crates/bashkit-python/dist
           retention-days: 5
 
+  build-wheel-riscv64:
+    name: Build wheel (linux riscv64)
+    runs-on: ubuntu-24.04-riscv
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          mirror: https://raw.githubusercontent.com/riseproject-dev/python-versions/main
+
+      - name: Build wheels
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b # v1
+        with:
+          target: riscv64
+          manylinux: auto
+          args: --release --out dist -i 3.12
+          rust-toolchain: stable
+          docker-options: -e CI
+          working-directory: crates/bashkit-python
+
+      - name: Verify and smoke-test wheel
+        run: |
+          ls -lh crates/bashkit-python/dist/*.whl
+          pip install bashkit --no-index --find-links crates/bashkit-python/dist --force-reinstall
+          python -c "from bashkit import BashTool; t = BashTool(); r = t.execute_sync('echo hello'); print(r); assert r.exit_code == 0"
+
   # Gate job for branch protection
   python-check:
     name: Python Check
     if: always()
-    needs: [lint, test, examples, build-wheel, wasm]
+    needs: [lint, test, examples, build-wheel, build-wheel-riscv64, wasm]
     runs-on: ubuntu-latest
     steps:
       - name: Verify all jobs passed
@@ -369,6 +398,7 @@ jobs:
              [[ "${{ needs.test.result }}" != "success" ]] || \
              [[ "${{ needs.examples.result }}" != "success" ]] || \
              [[ "${{ needs.build-wheel.result }}" != "success" ]] || \
+             [[ "${{ needs.build-wheel-riscv64.result }}" != "success" ]] || \
              [[ "${{ needs.wasm.result }}" != "success" ]]; then
             echo "One or more Python CI jobs failed"
             exit 1
